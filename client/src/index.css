@@ -1,0 +1,152 @@
+@import "tailwindcss";
+
+@layer base {
+  /* Warm Honey Marigold & Espresso Stone */
+  :root,
+  [data-theme="dark"] {
+    color-scheme: dark;
+
+    --bg-canvas: #110f0d;
+    --bg-elevated: #161412;
+    --bg-surface: #1d1916;
+    --bg-surface-hover: #26211d;
+    --bg-input: #0b0908;
+
+    --text-primary: #f5f4f0;
+    --text-secondary: #c5bba8;
+    --text-muted: #8c826e;
+
+    --border-subtle: rgba(197, 187, 168, 0.08);
+    --border-strong: rgba(217, 119, 6, 0.28);
+
+    --accent-primary: #d97706;
+    --accent-primary-hover: #b45309;
+    --accent-highlight: #facc15;
+    --accent-tint: rgba(250, 204, 21, 0.08);
+    --accent-tint-border: rgba(250, 204, 21, 0.2);
+    --accent-glow: rgba(217, 119, 6, 0.22);
+
+    --glass-panel-bg: rgba(22, 20, 18, 0.82);
+    --glass-card-top: rgba(29, 25, 22, 0.9);
+    --glass-card-bottom: rgba(22, 20, 18, 0.7);
+    --grid-line: rgba(217, 119, 6, 0.025);
+    --grid-radial-1: rgba(217, 119, 6, 0.14);
+    --grid-radial-2: rgba(250, 204, 21, 0.04);
+    --card-shadow: 0 20px 40px -18px rgba(0, 0, 0, 0.9), inset 0 1px 0 0 rgba(245, 244, 240, 0.04);
+    --scrollbar-thumb: rgba(250, 204, 21, 0.12);
+    --scrollbar-thumb-hover: rgba(250, 204, 21, 0.25);
+  }
+
+  [data-theme="light"] {
+    color-scheme: light;
+
+    --bg-canvas: #fcfbf9;
+    --bg-elevated: #ffffff;
+    --bg-surface: #f5f2eb;
+    --bg-surface-hover: #ebe6da;
+    --bg-input: #ffffff;
+
+    --text-primary: #1c1917;
+    --text-secondary: #5c5344;
+    --text-muted: #8c826e;
+
+    --border-subtle: rgba(28, 25, 23, 0.07);
+    --border-strong: rgba(217, 119, 6, 0.22);
+
+    --accent-primary: #d97706;
+    --accent-primary-hover: #b45309;
+    --accent-highlight: #ca8a04;
+    --accent-tint: rgba(217, 119, 6, 0.06);
+    --accent-tint-border: rgba(217, 119, 6, 0.18);
+    --accent-glow: rgba(217, 119, 6, 0.07);
+
+    --glass-panel-bg: rgba(255, 255, 255, 0.88);
+    --glass-card-top: rgba(255, 255, 255, 0.95);
+    --glass-card-bottom: rgba(245, 242, 235, 0.9);
+    --grid-line: rgba(217, 119, 6, 0.03);
+    --grid-radial-1: rgba(250, 204, 21, 0.08);
+    --grid-radial-2: rgba(217, 119, 6, 0.04);
+    --card-shadow: 0 16px 32px -16px rgba(28, 25, 23, 0.08), inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+    --scrollbar-thumb: rgba(217, 119, 6, 0.14);
+    --scrollbar-thumb-hover: rgba(217, 119, 6, 0.28);
+  }
+
+ body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: "Space Grotesk", "Plus Jakarta Sans", sans-serif;
+    letter-spacing: -0.025em;
+  }
+
+  .font-mono {
+    font-family: "JetBrains Mono", monospace;
+  }
+
+  ::selection {
+    background-color: rgba(250, 204, 21, 0.22);
+    color: var(--text-primary);
+  }
+}
+
+.studio-grid-bg {
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(circle at 48% 0%, var(--grid-radial-1), transparent 60%),
+    radial-gradient(circle at 85% 33%, var(--grid-radial-2), transparent 45%),
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 56px 56px, 56px 56px;
+}
+
+.glass-panel {
+  background: var(--glass-panel-bg);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid var(--border-subtle);
+}
+
+.glass-card {
+  background: linear-gradient(180deg, var(--glass-card-top) 0%, var(--glass-card-bottom) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--card-shadow);
+}
+
+.marigold-btn {
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+  color: #faf9f5;
+  border: 1px solid rgba(250, 204, 21, 0.24);
+  box-shadow: 0 8px 20px -8px rgba(217, 119, 6, 0.45);
+  font-weight: 500;
+}
+
+.marigold-btn:hover {
+  background: linear-gradient(135deg, #b45309 0%, #92400e 100%);
+  border-color: rgba(250, 204, 21, 0.4);
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
