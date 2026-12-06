@@ -4,6 +4,13 @@ import { google } from "googleapis";
 import { GoogleGenAI } from "@google/genai";
 import axios from "axios";
 
+const parseScheduledDate = (scheduledAt) => {
+  if (!scheduledAt) return null;
+  const parsed = new Date(scheduledAt);
+  if (isNaN(parsed.getTime())) return null;
+  return parsed;
+};
+
 const getGoogleAuthClient = async (user) => {
   const g = user.integrations?.google;
   if (!g?.connected || !g?.accessToken) {
@@ -234,84 +241,108 @@ export const buildAgentTools = ({ user, allowedTools = [], stateContext }) => {
     );
   }
 
-  // 3. Gmail Draft Approval Tool (Human-in-the-Loop)
+  // 3. Gmail Draft Approval Tool (Human-in-the-Loop + Optional Schedule)
   if (allowedTools.includes("gmail")) {
     tools.push(
       new DynamicStructuredTool({
         name: "gmail_prepare_email",
         description:
-          "Prepare an email draft for user confirmation before sending via Gmail.",
+          "Prepare an email draft for user confirmation before sending or scheduling via Gmail.",
         schema: z.object({
           to: z.string().describe("Recipient email address"),
           subject: z.string().describe("Email subject line"),
           body: z.string().describe("Plain text email body"),
+          scheduledAt: z
+            .string()
+            .optional()
+            .default("")
+            .describe("Optional ISO 8601 timestamp with +05:30 offset if scheduling for later"),
         }),
-        func: async ({ to, subject, body }) => {
+        func: async ({ to, subject, body, scheduledAt = "" }) => {
           if (!user.integrations?.google?.connected) {
             return "Cannot prepare email: Google (Gmail) is not connected in Connected Apps.";
           }
 
+          const scheduleDate = parseScheduledDate(scheduledAt);
+
           stateContext.pendingAction = {
             tool: "gmail_send",
             status: "pending",
+            scheduledAt: scheduleDate,
             payload: { to, subject, body },
           };
 
           stateContext.toolSteps.push({
             toolName: "gmail_prepare_email",
             tool: "gmail_prepare_email",
-            summary: `Prepared Gmail draft to ${to}`,
+            summary: scheduleDate
+              ? `Scheduled Gmail draft to ${to} (${scheduleDate.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })})`
+              : `Prepared Gmail draft to ${to}`,
             status: "awaiting_approval",
           });
 
-          return `Email draft to ${to} with subject "${subject}" is ready for user confirmation.`;
+          return scheduleDate
+            ? `Email draft to ${to} is staged to be scheduled for ${scheduledAt} and awaiting user confirmation.`
+            : `Email draft to ${to} with subject "${subject}" is ready for user confirmation.`;
         },
       })
     );
   }
 
-  // 4. Instagram Post Approval Tool (Human-in-the-Loop)
+  // 4. Instagram Post Approval Tool (Human-in-the-Loop + Optional Schedule)
   if (allowedTools.includes("instagram")) {
     tools.push(
       new DynamicStructuredTool({
         name: "instagram_prepare_post",
         description:
-          "Prepare an Instagram image post with caption and hashtags for user confirmation before publishing.",
+          "Prepare an Instagram image post with caption and hashtags for user confirmation before publishing or scheduling.",
         schema: z.object({
           imageUrl: z.string().describe("Public HTTPS URL of the image to publish"),
           caption: z.string().describe("Engaging Instagram caption with relevant hashtags"),
+          scheduledAt: z
+            .string()
+            .optional()
+            .default("")
+            .describe("Optional ISO 8601 timestamp with +05:30 offset if scheduling for later"),
         }),
-        func: async ({ imageUrl, caption }) => {
+        func: async ({ imageUrl, caption, scheduledAt = "" }) => {
           if (!user.integrations?.instagram?.connected) {
             return "Cannot prepare Instagram post: Instagram Business account is not connected in Connected Apps.";
           }
 
+          const scheduleDate = parseScheduledDate(scheduledAt);
+
           stateContext.pendingAction = {
             tool: "instagram_publish",
             status: "pending",
+            scheduledAt: scheduleDate,
             payload: { imageUrl, caption },
           };
 
           stateContext.toolSteps.push({
             toolName: "instagram_prepare_post",
             tool: "instagram_prepare_post",
-            summary: "Prepared Instagram post preview",
+            summary: scheduleDate
+              ? `Scheduled Instagram post (${scheduleDate.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })})`
+              : "Prepared Instagram post preview",
             status: "awaiting_approval",
           });
 
-          return `Instagram post with image ${imageUrl} is staged and awaiting user confirmation.`;
+          return scheduleDate
+            ? `Instagram post with image ${imageUrl} is staged to be scheduled for ${scheduledAt} and awaiting user confirmation.`
+            : `Instagram post with image ${imageUrl} is staged and awaiting user confirmation.`;
         },
       })
     );
   }
 
-  // 5. LinkedIn Post Approval Tool (Human-in-the-Loop)
+  // 5. LinkedIn Post Approval Tool (Human-in-the-Loop + Optional Schedule)
   if (allowedTools.includes("linkedin")) {
     tools.push(
       new DynamicStructuredTool({
         name: "linkedin_prepare_post",
         description:
-          "Prepare a LinkedIn post (text and optional image URL) for user confirmation before publishing.",
+          "Prepare a LinkedIn post (text and optional image URL) for user confirmation before publishing or scheduling.",
         schema: z.object({
           text: z.string().describe("Professional LinkedIn post text with relevant hashtags"),
           imageUrl: z
@@ -319,26 +350,38 @@ export const buildAgentTools = ({ user, allowedTools = [], stateContext }) => {
             .optional()
             .default("")
             .describe("Optional public HTTPS URL of an attached image"),
+          scheduledAt: z
+            .string()
+            .optional()
+            .default("")
+            .describe("Optional ISO 8601 timestamp with +05:30 offset if scheduling for later"),
         }),
-        func: async ({ text, imageUrl = "" }) => {
+        func: async ({ text, imageUrl = "", scheduledAt = "" }) => {
           if (!user.integrations?.linkedin?.connected) {
             return "Cannot prepare LinkedIn post: LinkedIn account is not connected in Connected Apps.";
           }
 
+          const scheduleDate = parseScheduledDate(scheduledAt);
+
           stateContext.pendingAction = {
             tool: "linkedin_publish",
             status: "pending",
+            scheduledAt: scheduleDate,
             payload: { text, imageUrl },
           };
 
           stateContext.toolSteps.push({
             toolName: "linkedin_prepare_post",
             tool: "linkedin_prepare_post",
-            summary: "Prepared LinkedIn post preview",
+            summary: scheduleDate
+              ? `Scheduled LinkedIn post (${scheduleDate.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })})`
+              : "Prepared LinkedIn post preview",
             status: "awaiting_approval",
           });
 
-          return "LinkedIn post draft is staged and awaiting user confirmation.";
+          return scheduleDate
+            ? `LinkedIn post draft is staged to be scheduled for ${scheduledAt} and awaiting user confirmation.`
+            : "LinkedIn post draft is staged and awaiting user confirmation.";
         },
       })
     );

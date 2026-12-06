@@ -2,6 +2,7 @@ import express from "express";
 import Conversation from "../models/Conversation.js";
 import CustomAgent from "../models/CustomAgent.js";
 import CreditTransaction from "../models/CreditTransaction.js";
+import ScheduledTask from "../models/ScheduledTask.js";
 import { verifyFirebaseToken } from "../middleware/authMiddleware.js";
 import { runAgentOrchestrator } from "../agents/orchestrator.js";
 import { executeApprovedAction } from "../agents/actionExecutor.js";
@@ -147,10 +148,10 @@ router.post("/send", verifyFirebaseToken, async (req, res) => {
   }
 });
 
-// Approve or Reject a Human-in-the-Loop Pending Action
+// Approve, Schedule, or Reject a Human-in-the-Loop Pending Action
 router.post("/:id/action", verifyFirebaseToken, async (req, res) => {
   try {
-    const { actionId, decision, updatedPayload } = req.body;
+    const { actionId, decision, updatedPayload, scheduledAt } = req.body;
     const conversation = await Conversation.findOne({
       _id: req.params.id,
       userId: req.user._id,
@@ -189,6 +190,56 @@ router.post("/:id/action", verifyFirebaseToken, async (req, res) => {
       };
     }
 
+    const effectiveSchedule = scheduledAt
+      ? new Date(scheduledAt)
+      : targetMessage.pendingAction.scheduledAt
+      ? new Date(targetMessage.pendingAction.scheduledAt)
+      : null;
+
+    // If scheduled for a future time, queue in ScheduledTask collection
+    if (effectiveSchedule && !isNaN(effectiveSchedule.getTime()) && effectiveSchedule > new Date()) {
+      const toolToPlatform = {
+        instagram_publish: "instagram",
+        linkedin_publish: "linkedin",
+        gmail_send: "gmail",
+      };
+      const platform = toolToPlatform[targetMessage.pendingAction.tool];
+
+      await ScheduledTask.create({
+        userId: req.user._id,
+        conversationId: conversation._id,
+        source: "chat_agent",
+        platforms: [platform],
+        mediaUrl: targetMessage.pendingAction.payload?.imageUrl || "",
+        instagramPayload:
+          platform === "instagram" ? targetMessage.pendingAction.payload : {},
+        linkedinPayload:
+          platform === "linkedin" ? targetMessage.pendingAction.payload : {},
+        gmailPayload:
+          platform === "gmail" ? targetMessage.pendingAction.payload : {},
+        scheduledAt: effectiveSchedule,
+        status: "pending",
+      });
+
+      targetMessage.pendingAction.status = "scheduled";
+      targetMessage.pendingAction.scheduledAt = effectiveSchedule;
+
+      const formattedIST = effectiveSchedule.toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        dateStyle: "medium",
+        timeStyle: "short",
+      });
+
+      conversation.messages.push({
+        role: "assistant",
+        content: `Scheduled! Your ${platform} post will be published automatically on **${formattedIST} IST**.`,
+      });
+
+      await conversation.save();
+      return res.json({ conversation });
+    }
+
+    // Otherwise execute immediately
     const execResult = await executeApprovedAction({
       user: req.user,
       pendingAction: targetMessage.pendingAction,

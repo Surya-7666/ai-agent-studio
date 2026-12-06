@@ -4,21 +4,18 @@ import cors from "cors";
 import dotenv from "dotenv";
 import mongoose from "mongoose";
 
-if (process.env.NODE_ENV !== "production") {
-  dns.setServers(["8.8.8.8", "8.8.4.4", "1.1.1.1"]);
-}
-
 import oauthRoutes from "./routes/oauthRoutes.js";
 import uploadRoutes from "./routes/uploadRoutes.js";
 import chatRoutes from "./routes/chatRoutes.js";
 import agentRoutes from "./routes/agentRoutes.js";
 import walletRoutes from "./routes/walletRoutes.js";
+import scheduleRoutes from "./routes/scheduleRoutes.js";
 
 dotenv.config();
 
 // Bypass local ISP SRV DNS blocks only in development; keep default cloud DNS in production
 if (process.env.NODE_ENV !== "production") {
-  dns.setServers(["8.8.8.8", "1.1.1.1"]);
+  dns.setServers(["8.8.8.8", "8.8.4.4", "1.1.1.1"]);
 }
 
 const app = express();
@@ -45,6 +42,7 @@ app.use("/api/upload", uploadRoutes);
 app.use("/api/chats", chatRoutes);
 app.use("/api/agents", agentRoutes);
 app.use("/api/wallet", walletRoutes);
+app.use("/api/schedule", scheduleRoutes);
 
 const startServer = async () => {
   try {

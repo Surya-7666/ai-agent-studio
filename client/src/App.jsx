@@ -8,6 +8,7 @@ import ChatWorkspace from "./components/ChatWorkspace";
 import AgentBuilderModal from "./components/AgentBuilderModal";
 import IntegrationsModal from "./components/IntegrationsModal";
 import WalletModal from "./components/WalletModal";
+import SchedulePostModal from "./components/SchedulePostModal";
 import BrandLogo from "./components/BrandLogo";
 import api from "./config/api";
 
@@ -23,6 +24,7 @@ function StudioShell() {
   const [agentModalOpen, setAgentModalOpen] = useState(false);
   const [integrationsModalOpen, setIntegrationsModalOpen] = useState(false);
   const [walletModalOpen, setWalletModalOpen] = useState(false);
+  const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
 
   const loadSidebarData = useCallback(async () => {
     try {
@@ -90,7 +92,7 @@ function StudioShell() {
   const handleConversationUpdated = (updatedConv) => {
     setActiveConversation(updatedConv);
     setConversations((prev) => {
-      const exists = prev.some((c) => c._id === updatedConv._id);
+      const exists = prev.some((c) => c._id !== updatedConv._id);
       if (exists) {
         return [
           updatedConv,
@@ -141,6 +143,7 @@ function StudioShell() {
         onConversationUpdated={handleConversationUpdated}
         onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
         onOpenWalletModal={() => setWalletModalOpen(true)}
+        onOpenScheduleModal={() => setScheduleModalOpen(true)}
       />
 
       <AgentBuilderModal
@@ -161,6 +164,11 @@ function StudioShell() {
       <WalletModal
         isOpen={walletModalOpen}
         onClose={() => setWalletModalOpen(false)}
+      />
+
+      <SchedulePostModal
+        isOpen={scheduleModalOpen}
+        onClose={() => setScheduleModalOpen(false)}
       />
     </div>
   );

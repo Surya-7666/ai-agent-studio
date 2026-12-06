@@ -41,9 +41,10 @@ const messageSchema = new mongoose.Schema(
           enum: ["gmail_send", "instagram_publish", "linkedin_publish"],
         },
         payload: { type: mongoose.Schema.Types.Mixed },
+        scheduledAt: { type: Date, default: null },
         status: {
           type: String,
-          enum: ["pending", "approved", "rejected"],
+          enum: ["pending", "approved", "scheduled", "rejected"],
           default: "pending",
         },
       },
@@ -81,4 +82,4 @@ const conversationSchema = new mongoose.Schema(
 );
 
 const Conversation = mongoose.model("Conversation", conversationSchema);
-export default Conversation;  
+export default Conversation;

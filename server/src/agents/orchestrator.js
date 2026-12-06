@@ -1,15 +1,16 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { buildAgentTools } from "./tools.js";
 
-const DEFAULT_SYSTEM_PROMPT = `You are AI Agent Studio, a high-precision multi-agent personal and business automation assistant.
-Today's current date and time is ${new Date().toISOString()}.
+const buildSystemPrompt = () => `You are AI Agent Studio, a high-precision multi-agent personal and business automation assistant.
+Today's current date and time is ${new Date().toISOString()} (User timezone: IST, UTC+05:30).
 
 Capabilities & Rules:
 1. You have access to tools: google_search, calendar_list_events, calendar_create_event, gmail_prepare_email, instagram_prepare_post, and linkedin_prepare_post.
 2. For casual greetings or general questions (like "hi", "hello", coding help, brainstorming), reply directly and naturally WITHOUT calling any tools.
-3. Whenever the user attaches an image URL in their message and asks to post to Instagram, pass that exact HTTPS image URL to instagram_prepare_post along with a tailored caption and hashtags.
+3. Whenever the user attaches an image URL in their message and asks to post to Instagram or LinkedIn, pass that exact HTTPS image URL to instagram_prepare_post or linkedin_prepare_post along with a tailored caption and hashtags.
 4. For Gmail, Instagram, and LinkedIn actions, ALWAYS call gmail_prepare_email, instagram_prepare_post, or linkedin_prepare_post so the user gets an interactive confirmation card before sending or publishing.
-5. Keep responses concise, structured, and helpful.`;
+5. If the user specifies a future date or time to publish/send (e.g., "at 5 PM tomorrow", "today at 8:30 PM", "next Monday at 10am"), convert that time relative to today's date in IST (+05:30) into an ISO 8601 timestamp with offset (e.g. "2026-12-07T17:00:00+05:30") and pass it in the \`scheduledAt\` parameter. Leave \`scheduledAt\` empty for immediate posts.
+6. Keep responses concise, structured, and helpful.`;
 
 const TOOL_DECLARATIONS = {
   search: [
@@ -63,13 +64,18 @@ const TOOL_DECLARATIONS = {
     {
       name: "gmail_prepare_email",
       description:
-        "Prepare an email draft for user confirmation before sending via Gmail.",
+        "Prepare an email draft for user confirmation before sending or scheduling via Gmail.",
       parameters: {
         type: Type.OBJECT,
         properties: {
           to: { type: Type.STRING, description: "Recipient email address" },
           subject: { type: Type.STRING, description: "Email subject line" },
           body: { type: Type.STRING, description: "Plain text email body" },
+          scheduledAt: {
+            type: Type.STRING,
+            description:
+              "Optional ISO 8601 timestamp with +05:30 offset if the user asked to schedule the email for a future time",
+          },
         },
         required: ["to", "subject", "body"],
       },
@@ -79,7 +85,7 @@ const TOOL_DECLARATIONS = {
     {
       name: "instagram_prepare_post",
       description:
-        "Prepare an Instagram image post with caption and hashtags for user confirmation before publishing.",
+        "Prepare an Instagram image post with caption and hashtags for user confirmation before publishing or scheduling.",
       parameters: {
         type: Type.OBJECT,
         properties: {
@@ -91,6 +97,11 @@ const TOOL_DECLARATIONS = {
             type: Type.STRING,
             description: "Engaging Instagram caption with relevant hashtags",
           },
+          scheduledAt: {
+            type: Type.STRING,
+            description:
+              "Optional ISO 8601 timestamp with +05:30 offset if the user asked to schedule the post for a future time",
+          },
         },
         required: ["imageUrl", "caption"],
       },
@@ -100,7 +111,7 @@ const TOOL_DECLARATIONS = {
     {
       name: "linkedin_prepare_post",
       description:
-        "Prepare a LinkedIn post (text and optional image URL) for user confirmation before publishing to their LinkedIn feed.",
+        "Prepare a LinkedIn post (text and optional image URL) for user confirmation before publishing or scheduling to their LinkedIn feed.",
       parameters: {
         type: Type.OBJECT,
         properties: {
@@ -111,6 +122,11 @@ const TOOL_DECLARATIONS = {
           imageUrl: {
             type: Type.STRING,
             description: "Optional public HTTPS URL of an image attached by the user",
+          },
+          scheduledAt: {
+            type: Type.STRING,
+            description:
+              "Optional ISO 8601 timestamp with +05:30 offset if the user asked to schedule the post for a future time",
           },
         },
         required: ["text"],
@@ -150,9 +166,10 @@ export const runAgentOrchestrator = async ({
     (category) => TOOL_DECLARATIONS[category] || []
   );
 
+  const basePrompt = buildSystemPrompt();
   const systemInstruction = customAgent
-    ? `${DEFAULT_SYSTEM_PROMPT}\n\nCustom Agent Persona (${customAgent.name}):\n${customAgent.systemPrompt}`
-    : DEFAULT_SYSTEM_PROMPT;
+    ? `${basePrompt}\n\nCustom Agent Persona (${customAgent.name}):\n${customAgent.systemPrompt}`
+    : basePrompt;
 
   const contents = historyMessages.slice(-10).map((msg) => ({
     role: msg.role === "user" ? "user" : "model",

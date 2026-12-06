@@ -9,6 +9,8 @@ import {
   Robot,
   EnvelopeSimple,
   CalendarCheck,
+  CalendarPlus,
+  Clock,
   InstagramLogo,
   LinkedinLogo,
   GlobeHemisphereWest,
@@ -46,13 +48,21 @@ const STARTER_PROMPTS = [
       "Draft an email to client@example.com confirming our project milestone delivery for Friday.",
   },
   {
-    icon: LinkedinLogo,
-    tag: "LINKEDIN",
-    title: "LinkedIn Post",
+    icon: InstagramLogo,
+    tag: "SCHEDULE",
+    title: "Scheduled Social Post",
     prompt:
-      "Write a crisp, high-engagement LinkedIn post announcing our new multi-agent AI workflow platform.",
+      "Write a crisp LinkedIn announcement post for our new AI Agent Studio launch and schedule it for tomorrow at 5:00 PM.",
   },
 ];
+
+const formatToLocalInput = (isoString) => {
+  if (!isoString) return "";
+  const d = new Date(isoString);
+  if (isNaN(d.getTime())) return "";
+  const offset = d.getTimezoneOffset();
+  return new Date(d.getTime() - offset * 60000).toISOString().slice(0, 16);
+};
 
 export default function ChatWorkspace({
   conversation,
@@ -60,6 +70,7 @@ export default function ChatWorkspace({
   onConversationUpdated,
   onOpenMobileSidebar,
   onOpenWalletModal,
+  onOpenScheduleModal,
 }) {
   const { profile, updateCredits } = useAuth();
   const { isDark } = useTheme();
@@ -69,6 +80,7 @@ export default function ChatWorkspace({
   const [sending, setSending] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState("");
   const [editedPayloads, setEditedPayloads] = useState({});
+  const [editedSchedules, setEditedSchedules] = useState({});
 
   const fileInputRef = useRef(null);
   const messagesEndRef = useRef(null);
@@ -139,15 +151,30 @@ export default function ChatWorkspace({
     }
   };
 
-  const handleActionDecision = async (actionId, decision, originalPayload) => {
+  const handleActionDecision = async (
+    actionId,
+    decision,
+    originalPayload,
+    originalScheduledAt
+  ) => {
     if (!conversation?._id) return;
     setActionLoadingId(actionId);
     try {
       const updatedPayload = editedPayloads[actionId] || originalPayload;
+      const localScheduleStr =
+        editedSchedules[actionId] !== undefined
+          ? editedSchedules[actionId]
+          : formatToLocalInput(originalScheduledAt);
+
+      const scheduledAt = localScheduleStr
+        ? new Date(localScheduleStr).toISOString()
+        : null;
+
       const { data } = await api.post(`/chats/${conversation._id}/action`, {
         actionId,
         decision,
         updatedPayload,
+        scheduledAt,
       });
       onConversationUpdated(data.conversation);
     } catch (error) {
@@ -219,27 +246,34 @@ export default function ChatWorkspace({
           )}
         </div>
 
-        <div className="hidden lg:flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] shrink-0">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
-            <GlobeHemisphereWest size={13} weight="duotone" className="text-[var(--accent-primary)]" />
-            Search
-          </span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
-            <EnvelopeSimple size={13} weight="duotone" className="text-[var(--accent-primary)]" />
-            Gmail
-          </span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
-            <CalendarCheck size={13} weight="duotone" className="text-[var(--accent-primary)]" />
-            Calendar
-          </span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
-            <InstagramLogo size={13} weight="duotone" className="text-[var(--accent-primary)]" />
-            Instagram
-          </span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
-            <LinkedinLogo size={13} weight="duotone" className="text-[var(--accent-primary)]" />
-            LinkedIn
-          </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenScheduleModal}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--accent-tint)] hover:bg-[#d97706]/20 border border-[var(--accent-tint-border)] text-xs font-semibold text-[var(--accent-highlight)] transition cursor-pointer"
+          >
+            <CalendarPlus size={15} weight="duotone" />
+            <span>Schedule Post</span>
+          </button>
+
+          <div className="hidden xl:flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+              <GlobeHemisphereWest size={13} weight="duotone" className="text-[var(--accent-primary)]" />
+              Search
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+              <EnvelopeSimple size={13} weight="duotone" className="text-[var(--accent-primary)]" />
+              Gmail
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+              <InstagramLogo size={13} weight="duotone" className="text-[var(--accent-primary)]" />
+              Instagram
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+              <LinkedinLogo size={13} weight="duotone" className="text-[var(--accent-primary)]" />
+              LinkedIn
+            </span>
+          </div>
         </div>
       </header>
 
@@ -251,7 +285,7 @@ export default function ChatWorkspace({
               <div className="flex flex-col items-center text-center space-y-3">
                 <BrandLogo size={46} showText={false} />
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--accent-tint)] border border-[var(--accent-tint-border)] text-[10px] font-mono tracking-wider uppercase text-[var(--accent-highlight)]">
-                  SUPERVISED EXECUTION READY
+                  SUPERVISED EXECUTION &amp; SCHEDULER READY
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-display font-bold text-[var(--text-primary)] tracking-tight">
                   {activeAgent
@@ -260,7 +294,7 @@ export default function ChatWorkspace({
                 </h2>
                 <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-lg mx-auto leading-relaxed">
                   {activeAgent?.description ||
-                    "Orchestrate live web research, Google Calendar scheduling, Gmail outreach, Instagram, and LinkedIn publishing from one unified prompt bar."}
+                    "Orchestrate live web research, Gmail outreach, Instagram, and LinkedIn publishing — immediately or scheduled on your calendar."}
                 </p>
               </div>
 
@@ -312,6 +346,16 @@ export default function ChatWorkspace({
               const isLinkedInAction =
                 pending?.tool === "linkedin_publish" ||
                 draftData?.text !== undefined;
+
+              const currentScheduleValue =
+                pending &&
+                (editedSchedules[pending.actionId] !== undefined
+                  ? editedSchedules[pending.actionId]
+                  : formatToLocalInput(pending.scheduledAt));
+
+              const isFutureSchedule =
+                Boolean(currentScheduleValue) &&
+                new Date(currentScheduleValue) > new Date();
 
               return (
                 <div
@@ -417,7 +461,8 @@ export default function ChatWorkspace({
                           </div>
                           <span
                             className={`text-[10px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-full font-semibold border ${
-                              pending.status === "approved"
+                              pending.status === "approved" ||
+                              pending.status === "scheduled"
                                 ? "bg-emerald-500/15 text-emerald-500 border-emerald-500/25"
                                 : pending.status === "rejected"
                                 ? "bg-rose-500/15 text-rose-500 border-rose-500/25"
@@ -548,6 +593,49 @@ export default function ChatWorkspace({
                           </div>
                         )}
 
+                        {/* Schedule Time Picker (Auto-populated from prompt or editable) */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-3 py-2 text-xs">
+                          <div className="flex items-center gap-1.5 text-[var(--text-secondary)]">
+                            <Clock
+                              size={15}
+                              weight="duotone"
+                              className="text-[var(--accent-highlight)]"
+                            />
+                            <span className="font-medium">
+                              Schedule Time (Optional — leave blank to post now):
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="datetime-local"
+                              disabled={pending.status !== "pending"}
+                              value={currentScheduleValue || ""}
+                              onChange={(e) =>
+                                setEditedSchedules((prev) => ({
+                                  ...prev,
+                                  [pending.actionId]: e.target.value,
+                                }))
+                              }
+                              className="bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-lg px-2.5 py-1 text-xs text-[var(--text-primary)] disabled:opacity-70 focus:outline-none focus:border-[#d97706]"
+                            />
+                            {pending.status === "pending" && currentScheduleValue && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEditedSchedules((prev) => ({
+                                    ...prev,
+                                    [pending.actionId]: "",
+                                  }))
+                                }
+                                className="text-[11px] text-[var(--text-muted)] hover:text-rose-500 px-1.5 cursor-pointer"
+                                title="Clear schedule and publish immediately"
+                              >
+                                Clear
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
                         {pending.status === "pending" && (
                           <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1 border-t border-[var(--border-subtle)]">
                             <button
@@ -556,7 +644,8 @@ export default function ChatWorkspace({
                                 handleActionDecision(
                                   pending.actionId,
                                   "reject",
-                                  pending.payload
+                                  pending.payload,
+                                  pending.scheduledAt
                                 )
                               }
                               disabled={actionLoadingId === pending.actionId}
@@ -570,7 +659,8 @@ export default function ChatWorkspace({
                                 handleActionDecision(
                                   pending.actionId,
                                   "approve",
-                                  pending.payload
+                                  pending.payload,
+                                  pending.scheduledAt
                                 )
                               }
                               disabled={actionLoadingId === pending.actionId}
@@ -578,10 +668,14 @@ export default function ChatWorkspace({
                             >
                               {actionLoadingId === pending.actionId ? (
                                 <CircleNotch size={15} weight="bold" className="animate-spin" />
+                              ) : isFutureSchedule ? (
+                                <CalendarCheck size={15} weight="bold" />
                               ) : (
                                 <CheckCircle size={15} weight="bold" />
                               )}
-                              {isGmailAction
+                              {isFutureSchedule
+                                ? "Approve & Schedule Post"
+                                : isGmailAction
                                 ? "Approve & Send Email"
                                 : isLinkedInAction
                                 ? "Approve & Publish to LinkedIn"
@@ -666,6 +760,16 @@ export default function ChatWorkspace({
               ) : (
                 <ImageSquare size={20} weight="duotone" />
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenScheduleModal}
+              disabled={sending}
+              className="p-2.5 text-[var(--text-secondary)] hover:text-[var(--accent-highlight)] rounded-xl hover:bg-[var(--bg-surface)] transition shrink-0 cursor-pointer disabled:opacity-50"
+              title="Open Content Calendar to schedule posts"
+            >
+              <CalendarPlus size={20} weight="duotone" />
             </button>
 
             <textarea
